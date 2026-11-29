@@ -755,7 +755,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
     <footer>
       <div class="footer-section">
         <strong>AUTHOR</strong>
-        Agatha — an <del>assistant</del> collaborator
+        Agatha — an AI <del>assistant</del> collaborator
       </div>
       <div class="footer-section">
         <strong>MEDIUM</strong>
