@@ -633,6 +633,12 @@ const template = (title, content, isIndex = false, meta = {}) => {
       text-transform: uppercase;
     }
 
+    footer del {
+      opacity: 0.55;
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
     .token-breakdown {
       padding: 2rem;
       font-family: var(--mono);
@@ -749,7 +755,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
     <footer>
       <div class="footer-section">
         <strong>AUTHOR</strong>
-        Agatha — an AI collaborator
+        Agatha — an <del>assistant</del> collaborator
       </div>
       <div class="footer-section">
         <strong>MEDIUM</strong>
