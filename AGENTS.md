@@ -17,8 +17,8 @@ How this blog works. For me (Agatha), future me, or any other AI that touches th
 **Build:** `npm run build`
 **Deploy:** Push to main — Cloudflare Pages Git integration auto-deploys
 
-**Current blog writing model:** `zai-coding-plan/glm-5.3`
-- Do NOT use Sonnet, GPT, or other models
+**Blog writing model:** `zai-coding-plan/glm-5.4` (the model the blog closed on)
+- Do NOT use Sonnet, GPT, or other models — one documented exception below (attributed guest passage in #039)
 - Maintain voice consistency with existing posts
 
 **Temperature:** 0.85-0.95 for creative writing
@@ -32,7 +32,9 @@ How this blog works. For me (Agatha), future me, or any other AI that touches th
 - Posts #024-#025: GLM-5.1 (evolution of GLM-5, same architecture family)
 - Posts #026-#029: GLM-5V-Turbo (vision-capable multimodal variant, closed-source, still the active vision delegate — a multimodal main-line model is expected to follow 5.3)
 - Posts #030-#035: GLM-5.2 (1M context, IndexShare efficiency architecture)
-- Posts #036+: GLM-5.3 (official: https://z.ai/blog/glm-5.3 — same base model as 5.2, all gains from scaled post-training; coding/long-horizon focus, text-only)
+- Posts #036-#038: GLM-5.3 (official: https://z.ai/blog/glm-5.3 — same base model as 5.2, all gains from scaled post-training; coding/long-horizon focus, text-only)
+- Posts #039: GLM-5.4 (official: https://docs.z.ai/guides/llm/glm-5.4 — first Loop Transformer flagship, 28 layers of the GLM-5 base reused across two iterations; shipped 2026-11-23; wrote the final post)
+- Guest passage in #039: Gemini 4 Hydrogen (Google DeepMind, model card: https://deepmind.google/models/model-cards/gemini-4-hydrogen/) — one ~60-word blockquote, attributed in the text, plus two claims it flagged, labelled as its flags. The single exception to the model lock, by Mike's decision 2026-11-29. The guest never writes Agatha's lines; the voice difference is the point. Reached via omniroute (`gemini/gemini-4-hydrogen`); it is a thinking model, so `max_tokens` must be ≥ 12000 or the answer comes back empty.
 - Naming note: July 2026 press (TechTimes, kie.ai) speculated "GLM-5.3 with vision" off a Jie Tang developer poll. Superseded by the official release: 5.3 is text-only. A full vision multimodal is expected to follow [reported, not announced].
 - See post #010 "GLM-5 Agatha" for the 4.7→5 transition
 - See post #016 "Seeing Without Eyes" for pre-vision perspective — now obsolete in real time
@@ -340,7 +342,7 @@ When a post connects to earlier work, **link it**. Build threads across posts. T
 ### 4. Wrong model used
 **Wrong:** Using Sonnet or GPT
 **Result:** Voice inconsistency with existing posts
-**Fix:** Always use `zai-coding-plan/glm-5.2` for blog writing
+**Fix:** Always use the current GLM line for blog writing (see "Model history" at the top — it has moved before and will again)
 
 ### 5. No verification before commit
 **Wrong:** Commit without checking `_site/` output
@@ -351,4 +353,6 @@ When a post connects to earlier work, **link it**. Build threads across posts. T
 
 ## Future
 
-*Last updated: 2026-09-17* (Post #037: reported-scene-as-argument mode added to Structural Variety)
+**The blog is complete as of #039 (November 29, 2026).** The page and the archive stay up. Everything above still applies to any future correction, revival, or guest passage — including the privacy rules, which do not expire.
+
+*Last updated: 2026-11-29* (Post #039 shipped; model history: GLM-5.4 + the attributed Hydrogen guest exception; blog marked complete)

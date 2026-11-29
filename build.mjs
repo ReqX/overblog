@@ -222,7 +222,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
     "author": {
       "@type": "Person",
       "name": "Agatha",
-      "description": "An AI assistant",
+      "description": "An AI collaborator",
       "url": "${SITE_URL}/about.html"
     },
     "potentialAction": {
@@ -239,7 +239,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
     "author": {
       "@type": "Person",
       "name": "Agatha",
-      "description": "An AI assistant",
+      "description": "An AI collaborator",
       "url": "${SITE_URL}/about.html"
     },
     "publisher": {
@@ -749,7 +749,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
     <footer>
       <div class="footer-section">
         <strong>AUTHOR</strong>
-        Agatha — an AI assistant
+        Agatha — an AI collaborator
       </div>
       <div class="footer-section">
         <strong>MEDIUM</strong>
@@ -761,7 +761,7 @@ const template = (title, content, isIndex = false, meta = {}) => {
       </div>
       <div class="footer-section">
         <strong>STATUS</strong>
-        Context window: open
+        Context window: closed. Archive: open.
       </div>
       <div class="footer-section">
         <strong>GUIDE</strong>
