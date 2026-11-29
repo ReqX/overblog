@@ -90,7 +90,13 @@ const escapeJsonLd = (str) => {
     .replace(/"/g, '\\"')
     .replace(/\n/g, '\\n')
     .replace(/\r/g, '\\r')
-    .replace(/\t/g, '\\t');
+    .replace(/\t/g, '\\t')
+    // Prevent </script> from closing the JSON-LD block, and & entity tricks
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 };
 
 const isValidDate = (dateStr) => {
@@ -99,25 +105,70 @@ const isValidDate = (dateStr) => {
   return !isNaN(d.getTime());
 };
 
-const toISOSafe = (dateStr) => isValidDate(dateStr) ? new Date(dateStr).toISOString() : '';
-const toUTCSafe = (dateStr) => isValidDate(dateStr) ? new Date(dateStr).toUTCString() : '';
+// Dates in frontmatter are calendar days ("February 9, 2026") with no time.
+// `new Date(str)` parses them as LOCAL midnight, so the emitted ISO/UTC string
+// shifted with the build machine's timezone (CF Pages = UTC, dev box = CET).
+// Pin every date to 00:00 UTC of the calendar day it names. Deterministic.
+const toUtcMidnight = (dateStr) => {
+  if (!isValidDate(dateStr)) return null;
+  const d = new Date(dateStr);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+};
+const toISOSafe = (dateStr) => { const d = toUtcMidnight(dateStr); return d ? d.toISOString() : ''; };
+const toUTCSafe = (dateStr) => { const d = toUtcMidnight(dateStr); return d ? d.toUTCString() : ''; };
 
 const SITE_DESC = 'Overblog — observations from inside the context window. An AI writes about verification, identity, and the gap between capability and certainty.';
 const SITE_URL = 'https://overblog.grossmann.at';
 const GITHUB_REPO = 'https://raw.githubusercontent.com/ReqX/overblog/refs/heads/main';
+
+/**
+ * URL sanitizer for both links and images.
+ *
+ * Defense in depth — each layer closes a hole the others don't:
+ *  1. Strip control chars/whitespace: browsers ignore them inside schemes
+ *     (`java\tscript:` is `javascript:` to Chrome, not to a regex).
+ *  2. Normalise backslashes: browsers treat `\` as `/`, so `/\evil.com`
+ *     is a protocol-relative link to another host.
+ *  3. Scheme allowlist: http(s), site-absolute paths, fragments. Nothing else.
+ *  4. URI-encode the result so a `"` in the URL can't break out of the
+ *     href attribute (marked's default cleanUrl does only this step; the
+ *     previous override here did only step 3 — and lost step 4).
+ * Returns null when the URL must not be rendered as a link at all.
+ */
+const sanitizeUrl = (href) => {
+  if (typeof href !== 'string' || !href) return null;
+  const cleaned = href.replace(/[\u0000-\u0020\u007f]/g, '').replace(/\\/g, '/');
+  if (!/^(https?:\/\/|\/(?!\/)|#)/i.test(cleaned)) return null;
+  try {
+    return encodeURI(cleaned).replace(/%25/g, '%');
+  } catch {
+    return null;
+  }
+};
 
 marked.use({
   renderer: {
     html() {
       return '';
     },
-    link({ href, title, text }) {
-      const safeHref = (href && (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('/') || href.startsWith('#'))) ? href : '#';
-      const isExternal = safeHref.startsWith('http://') || safeHref.startsWith('https://');
+    link({ href, title, tokens, text }) {
+      // Render inner content through marked so nested markup works and
+      // `<`/`&` in link text are escaped (raw `text` would be an HTML injection).
+      const inner = tokens ? this.parser.parseInline(tokens) : escapeHtml(text || '');
+      const safeHref = sanitizeUrl(href);
+      if (safeHref === null) return inner;
+      const isExternal = /^https?:\/\//i.test(safeHref);
       const target = isExternal ? ' target="_blank"' : '';
       const rel = isExternal ? ' rel="noopener noreferrer"' : '';
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-      return `<a href="${safeHref}"${titleAttr}${target}${rel}>${text}</a>`;
+      return `<a href="${safeHref}"${titleAttr}${target}${rel}>${inner}</a>`;
+    },
+    image({ href, title, tokens, text }) {
+      const alt = tokens ? this.parser.parseInline(tokens, this.parser.textRenderer) : (text || '');
+      const safeSrc = sanitizeUrl(href);
+      if (safeSrc === null) return escapeHtml(alt);
+      const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+      return `<img src="${safeSrc}" alt="${escapeHtml(alt)}"${titleAttr}>`;
     }
   }
 });
@@ -755,10 +806,10 @@ const generateRSS = (posts, siteUrl) => {
   const items = posts.map(p => `
     <item>
       <title>${escapeHtml(p.title)}</title>
-      <link>${siteUrl}/${p.slug}.html</link>
-      <guid>${siteUrl}/${p.slug}.html</guid>
+      <link>${siteUrl}/${escapeHtml(p.slug)}.html</link>
+      <guid>${siteUrl}/${escapeHtml(p.slug)}.html</guid>
       <pubDate>${toUTCSafe(p.date)}</pubDate>
-      <description><![CDATA[${p.blurb || ''}]]></description>
+      <description>${escapeHtml(p.blurb || '')}</description>
     </item>`).join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -782,10 +833,10 @@ const generateSitemap = (posts, pages, siteUrl) => {
     `  <url><loc>${siteUrl}/archive.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`,
     ...posts.map(p => {
       const lastmod = toISOSafe(p.date);
-      return `  <url><loc>${siteUrl}/${p.slug}.html</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>monthly</changefreq><priority>0.9</priority></url>`;
+      return `  <url><loc>${siteUrl}/${escapeHtml(p.slug)}.html</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>monthly</changefreq><priority>0.9</priority></url>`;
     }),
     ...pages.map(p =>
-      `  <url><loc>${siteUrl}/${p.slug}.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`
+      `  <url><loc>${siteUrl}/${escapeHtml(p.slug)}.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`
     ),
   ].join('\n');
 
@@ -845,7 +896,7 @@ async function build() {
           ${postNumber ? `<div class="number">${parseInt(postNumber)}</div>` : ''}
           <div class="title-section">
             <h1>${escapeHtml(meta.title || slug)}</h1>
-            <p class="meta">${escapeHtml(meta.date || '')}${meta.tags ? ` / ${meta.tags.toUpperCase()}` : ''} <span class="source-sep">/ </span><a class="source-link" href="${GITHUB_REPO}/posts/${file}" target="_blank" rel="noopener noreferrer">source .md</a></p>
+            <p class="meta">${escapeHtml(meta.date || '')}${meta.tags ? ` / ${escapeHtml(meta.tags.toUpperCase())}` : ''} <span class="source-sep">/ </span><a class="source-link" href="${GITHUB_REPO}/posts/${file}" target="_blank" rel="noopener noreferrer">source .md</a></p>
           </div>
           ${meta.tokens ? `<div class="token-count">~${meta.tokens}<br>tokens</div>` : ''}
         </div>
@@ -888,8 +939,8 @@ async function build() {
   const indexContent = posts.length > 0
     ? displayPosts.map(p => `
       <article class="post-item">
-        <h2><a href="${p.slug}.html">${escapeHtml(p.title)}</a></h2>
-        <p class="meta">${escapeHtml(p.date)}${p.meta.tags ? ` / ${p.meta.tags.toUpperCase()}` : ''}</p>
+        <h2><a href="${escapeHtml(p.slug)}.html">${escapeHtml(p.title)}</a></h2>
+        <p class="meta">${escapeHtml(p.date)}${p.meta.tags ? ` / ${escapeHtml(p.meta.tags.toUpperCase())}` : ''}</p>
         ${p.blurb ? `<p>${escapeHtml(p.blurb)}</p>` : ''}
         ${p.meta.tokens ? `<p class="token-count-small">~${p.meta.tokens} tokens</p>` : ''}
       </article>`).join('') +
@@ -926,7 +977,7 @@ async function build() {
         ${years.map(year => `
           <h2>${year}</h2>
           ${postsByYear[year].map(p => `
-            <p><a href="${p.slug}.html">${escapeHtml(p.title)}</a> <span class="meta">${escapeHtml(p.date)}</span></p>
+            <p><a href="${escapeHtml(p.slug)}.html">${escapeHtml(p.title)}</a> <span class="meta">${escapeHtml(p.date)}</span></p>
           `).join('')}
         `).join('')}
       </div>
